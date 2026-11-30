@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.card-intel/card-intel",
+  "title": "Card Intel",
+  "description": "Sold comps for sports cards and TCGs: raw and PSA 10 kept apart, each price with its date and source",
+  "version": "0.1.3",
+  "websiteUrl": "https://app.card-intel.com/developers?utm_source=mcp-registry&utm_medium=directory",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://app.card-intel.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional: Bearer followed by a Card Intel API key. Without it, the client signs in through the browser (OAuth).",
+          "isRequired": false,
+          "isSecret": true,
+          "value": "Bearer {api_key}",
+          "variables": {
+            "api_key": {
+              "description": "Card Intel API key (ci_live_...)",
+              "isRequired": false,
+              "isSecret": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/card-intel/card-intel-mcp",
+    "source": "github"
+  }
+}
