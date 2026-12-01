@@ -56,7 +56,7 @@ test("list parsing keeps grade and quantity apart from the card words", () => {
 
 test("402 exits 4 and prints the upgrade link the API gave", async () => {
   const api = await fakeApi((req) => {
-    if (req.url.startsWith("/api/v1/cards/search")) return [200, { results: [{ card_id: "11111111-1111-1111-1111-111111111111", match: { exact: true, not_matched: [] } }], understood: {} }];
+    if (req.url.startsWith("/api/v1/cards/search")) return [200, { results: [{ card_id: "0a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e", match: { exact: true, not_matched: [] } }], understood: {} }];
     return [402, { error: "free_daily_limit", message: "The free plan's 10 cards for today are used. Start it: https://app.card-intel.com/upgrade?plan=collector&src=api&acct=abc", upgrade_url: "https://app.card-intel.com/upgrade?plan=collector&src=api&acct=abc" }];
   });
   const dir = mkdtempSync(join(tmpdir(), "ci-"));
