@@ -36,7 +36,9 @@ jobs:
           node-version: 24
       - name: npm 11 (trusted publishing needs 11.5.1 or later)
         run: npm install -g npm@11 && npm --version
-      - run: npm test
+      - name: Tests
+        # node --test test/ (the package's test script) fails on Node 24: it wants files, not a folder
+        run: node --test test/*.test.mjs
       - name: Release tag matches package.json
         if: github.event_name == 'release'
         run: |
