@@ -1,0 +1,55 @@
+# Publishes card-intel to npm with trusted publishing (OIDC): no npm token is stored anywhere.
+# npm trusts this file by name (publish.yml in card-intel/card-intel-mcp); renaming it breaks publishing.
+#
+# - Publish a new version: bump "version" in package.json on main, then create a GitHub release
+#   whose tag is v<version>. The release runs a real publish.
+# - Check the path without publishing: run this workflow by hand with dry_run = true (the default),
+#   or push to the ci/trusted-publishing branch. The dry run must get a token from npm's OIDC
+#   exchange, or it fails.
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (no publish)"
+        type: boolean
+        default: true
+  push:
+    branches: [ci/trusted-publishing]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      REAL: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: npm 11 (trusted publishing needs 11.5.1 or later)
+        run: npm install -g npm@11 && npm --version
+      - run: npm test
+      - name: Release tag matches package.json
+        if: github.event_name == 'release'
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          test "${GITHUB_REF_NAME}" = "v${v}" || { echo "tag ${GITHUB_REF_NAME} is not v${v}"; exit 1; }
+      - name: Publish (dry run, checks the OIDC exchange)
+        if: env.REAL != 'true'
+        run: |
+          v="$(node -p "require('./package.json').version")-dryrun.${GITHUB_RUN_NUMBER}"
+          npm version "$v" --no-git-tag-version
+          npm publish --dry-run --access public --tag dryrun --loglevel verbose 2>&1 | tee publish.log
+          grep -q "oidc Successfully retrieved and set token" publish.log || { echo "OIDC exchange failed: npm did not hand out a publish token"; exit 1; }
+          echo "TRUSTED PUBLISHING OK: npm gave this workflow a publish token; dry run of $v passed"
+      - name: Publish
+        if: env.REAL == 'true'
+        run: npm publish --access public
