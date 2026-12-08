@@ -53,6 +53,12 @@ Then ask: "What did a PSA 10 2018 Prizm Luka Doncic #280 sell for recently? Show
 Tools: `search_cards`, `get_card_prices`, `get_sold_comps`, `get_price_history`,
 `get_my_collection`, `get_my_alerts`, `watch_card`, `get_account`.
 
+## On Glama
+
+[![card-intel/card-intel-mcp MCP server](https://glama.ai/mcp/servers/card-intel/card-intel-mcp/badges/score.svg)](https://glama.ai/mcp/servers/card-intel/card-intel-mcp)
+
+The server's page on [Glama](https://glama.ai/mcp/servers/card-intel/card-intel-mcp) lists its tools and its quality score.
+
 ## Command line
 
 ```sh
