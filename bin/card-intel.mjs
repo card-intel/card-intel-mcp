@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 const BASE = (process.env.CARD_INTEL_API_URL || "https://app.card-intel.com").replace(/\/+$/, "");
 const CLIENT = `cli/${VERSION}`;
 const CONFIG_DIR = process.env.CARD_INTEL_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "card-intel");
@@ -36,7 +36,8 @@ Usage: card-intel <command> [arguments] [--json]
   --json                      print the API's JSON (for scripts and agents)
 
 Key: CARD_INTEL_API_KEY, or the one stored by \`card-intel login\`.
-Free plan: 10 cards a day, prices 24 hours delayed. Search is free.
+Free account: its cards a day and how fresh its prices are are on the developer page;
+each answer's plan line says yours. Search is free.
 Docs: ${BASE}/developers`;
 
 // ------------------------------------------------------------------ config
@@ -62,10 +63,11 @@ function saveKey(key, account) {
 // ------------------------------------------------------------------ http
 
 class CliError extends Error {
-  constructor(message, code = EXIT.error, body = null) {
+  constructor(message, code = EXIT.error, body = null, status = null) {
     super(message);
     this.code = code;
     this.body = body;
+    this.status = status;
   }
 }
 
@@ -84,11 +86,11 @@ async function call(method, path, { body, key = apiKey(), client = CLIENT } = {}
   try { data = text ? JSON.parse(text) : null; } catch { data = { message: text.slice(0, 300) }; }
   if (res.ok || res.status === 202) return { status: res.status, data };
   const message = data?.message || data?.detail?.message || (typeof data?.detail === "string" ? data.detail : null) || `HTTP ${res.status}`;
-  if (res.status === 401) throw new CliError(`${message}\nNext: run \`card-intel login\`, or set CARD_INTEL_API_KEY.`, EXIT.auth, data);
-  if (res.status === 402) throw new CliError(message, EXIT.allowance, data);
-  if (res.status === 429) throw new CliError(`Too many requests. Wait a minute and try again.`, EXIT.error, data);
-  if (res.status >= 500) throw new CliError(`Card Intel had a problem (${res.status}). Try again in a minute; if it persists, the status and contact are at ${BASE}/developers.`, EXIT.error, data);
-  throw new CliError(message, EXIT.error, data);
+  if (res.status === 401) throw new CliError(`${message}\nNext: run \`card-intel login\`, or set CARD_INTEL_API_KEY.`, EXIT.auth, data, 401);
+  if (res.status === 402) throw new CliError(message, EXIT.allowance, data, 402);
+  if (res.status === 429) throw new CliError(`Too many requests. Wait a minute and try again.`, EXIT.error, data, 429);
+  if (res.status >= 500) throw new CliError(`Card Intel had a problem (${res.status}). Try again in a minute; if it persists, the status and contact are at ${BASE}/developers.`, EXIT.error, data, res.status);
+  throw new CliError(message, EXIT.error, data, res.status);
 }
 
 // ------------------------------------------------------------------ args
@@ -129,9 +131,10 @@ function cardLine(c) {
 function printAccount(a) {
   if (!a) return;
   let line = `Plan: ${a.plan} (prices ${a.prices}).`;
+  if (a.trial) line += ` ${a.trial}.`;
   if (a.free_cards_today) line += ` Free cards left today: ${a.free_cards_today.left} of ${a.free_cards_today.limit}.`;
   console.log(line);
-  if (a.upgrade && (!a.free_cards_today || a.free_cards_today.left <= 3)) console.log(`Live prices, unlimited cards: ${a.upgrade.plan} → ${a.upgrade.url}`);
+  if (a.upgrade && (!a.free_cards_today || a.free_cards_today.left <= 3)) console.log(`Live prices: ${a.upgrade.plan} → ${a.upgrade.url}`);
 }
 
 const EVIDENCE = ["kind", "as_of", "sources", "sales_count", "sales_count_30d", "confidence", "stale", "scope"];
@@ -236,7 +239,17 @@ async function cmdValue(rest, flags) {
   const file = rest[0];
   if (!file) throw new CliError("Usage: card-intel value <file>  (one card per line; optional ', PSA 10' and ', 2' for quantity)", EXIT.usage);
   if (!existsSync(file)) throw new CliError(`No file at ${file}.`, EXIT.usage);
-  const rows = parseList(readFileSync(file, "utf8"));
+  const listText = readFileSync(file, "utf8");
+  // The website's Price a list route (one rule for both); the old row-by-row path
+  // only where that route is not on.
+  try {
+    const { data } = await call("POST", "/api/v1/price-list", { body: { text: listText } });
+    return printPriceList(data, flags);
+  } catch (err) {
+    // Only a real 404 (the route is off or absent) falls back to the old path.
+    if (!(err instanceof CliError) || err.status !== 404) throw err;
+  }
+  const rows = parseList(listText);
   const out = [];
   let stopped = null;
   for (const row of rows) {
@@ -283,6 +296,27 @@ async function cmdValue(rest, flags) {
     console.error(`\nStopped after ${out.length} of ${rows.length}: ${stopped.message}`);
     process.exitCode = stopped.code;
   }
+}
+
+function printPriceList(data, flags) {
+  if (flags.json) return console.log(JSON.stringify(data, null, 2));
+  for (const r of data.rows) {
+    const qty = r.quantity > 1 ? `${r.quantity}× ` : "";
+    if (!r.card) { console.log(`✗ ${r.input}: no card matched. Add the set, year or number.`); continue; }
+    const name = `${r.card.name}${r.card.set ? `, ${r.card.set}` : ""}${r.card.number ? ` #${r.card.number}` : ""}`;
+    // Why a row has no price comes from its check reason; "no sale" only for a resolved line.
+    const version = r.version && r.version !== "base" ? ` ${r.version}` : "";
+    const why = {
+      version_ambiguous: "two versions share this name; add the print run, e.g. /99",
+      print_run_not_found: "this card has no version with that print run",
+      version_not_named: `${r.grade} sold only in another version; name the version`,
+    };
+    const price = r.recent_price ? `$${r.recent_price.amount} (${r.grade}${version}, ${r.sold_at.slice(0, 10)}, ${r.venue})` : why[r.check] || `no sale of ${r.grade}${version} in 90 days`;
+    console.log(`${qty}${name} — ${price}${r.check ? `  [check: ${r.check.replace(/_/g, " ")}]` : ""}`);
+  }
+  const total = data.total_cents === null ? "n/a" : `$${(Number(data.total_cents) / 100).toFixed(2)}`;
+  console.log(`\nTotal: ${total} for ${data.rows_priced} of ${data.rows.length} rows (last sale of each exact grade).`);
+  if (data.cut) console.log(`Checked the first ${data.rows_allowed} of ${data.rows_received} rows; ${data.rows_priced} had a recent sale. ${data.plan_line}`);
 }
 
 async function cmdWatch(rest, flags) {

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.card-intel/card-intel",
   "title": "Card Intel",
-  "description": "Sold comps for sports cards and TCGs: raw and PSA 10 kept apart, each price with its date and source",
-  "version": "0.1.3",
+  "description": "Sold card prices per exact grade for sports cards and TCGs, each sale with its date",
+  "version": "0.1.4",
   "websiteUrl": "https://app.card-intel.com/developers?utm_source=mcp-registry&utm_medium=directory",
   "remotes": [
     {

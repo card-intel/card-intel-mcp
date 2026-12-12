@@ -2,12 +2,12 @@
 
 Sold comps for sports cards and trading card games, from your terminal and your AI tools.
 Find the exact card the way collectors type it, then get the sales behind a price: date,
-grade, printing and source, with raw and PSA 10 kept apart. Asking prices are listed
-separately and labelled as listings.
+grade and printing, with raw and PSA 10 kept apart. Asking prices are listed separately
+and labelled as listings.
 
 Covers sports cards (baseball, basketball, football, hockey, soccer, F1) and Pokémon,
 Magic: The Gathering, Yu-Gi-Oh!, Lorcana, One Piece, Digimon, Flesh and Blood and
-Star Wars Unlimited. Many cards have no recent sale; the tool says so instead of guessing.
+Star Wars Unlimited. When a card has no recent sale, the tool says so instead of guessing.
 
 ## Use it from your AI tool (MCP)
 
@@ -41,7 +41,7 @@ Claude Desktop, Cursor, Windsurf, Zed and any stdio client:
   "mcpServers": {
     "card-intel": {
       "command": "npx",
-      "args": ["-y", "https://app.card-intel.com/cli/card-intel.tgz", "mcp"],
+      "args": ["-y", "card-intel", "mcp"],
       "env": { "CARD_INTEL_API_KEY": "ci_live_..." }
     }
   }
@@ -62,7 +62,7 @@ The server's page on [Glama](https://glama.ai/mcp/servers/card-intel/card-intel-
 ## Command line
 
 ```sh
-npm install -g https://app.card-intel.com/cli/card-intel.tgz   # npm name `card-intel` once published
+npm install -g card-intel          # or prefix any command with: npx -y card-intel
 card-intel login                     # opens the browser; or: card-intel login --key
 card-intel search charizard base set 4/102
 card-intel price "2018 prizm luka doncic 280" --grade "PSA 10"
@@ -78,9 +78,9 @@ Add `--json` to any command for the API's JSON. Exit codes: 0 ok, 1 error, 2 usa
 
 ## Price
 
-No account: unlimited search, prices for 3 cards a day. Free account: prices for 10
-different cards a day, 24 hours delayed (the website's free plan, shared with it). Collector, $29/month with a 7-day free trial: live
-prices and unlimited cards. Details: https://app.card-intel.com/developers
+No account: unlimited search, prices for 3 cards a day. Free account: the cards a day and
+how fresh its prices are, as the developer page names them (the same rule as AI tools and keys). Collector,
+$29/month with a 7-day free trial: live prices. Details: https://app.card-intel.com/developers
 
 ## Privacy and data
 

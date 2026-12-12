@@ -65,7 +65,7 @@ test("402 exits 4 and prints the upgrade link the API gave", async () => {
   assert.equal(r.code, 4);
   assert.match(r.err, /upgrade\?plan=collector/);
   assert.equal(api.seen[1].headers.authorization, "Bearer ci_live_test");
-  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.3");
+  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.4");
 });
 
 test("no key: exit 3 and says how to sign in", async () => {
@@ -99,7 +99,7 @@ test("mcp bridge relays each line, passes the key, stays quiet on 202", async ()
   assert.deepEqual(lines.map((l) => l.id), [1, 2]);
   assert.equal(api.seen.length, 3);
   assert.equal(api.seen[0].headers.authorization, "Bearer ci_live_k");
-  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.3");
+  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.4");
 });
 
 test("mcp bridge without a key uses the no-account try", async () => {
@@ -125,4 +125,52 @@ test("evidence fields print as given; absent ones read 'evidence unknown'", () =
   const text = evidenceText({ kind: "sold", as_of: "2026-11-02T00:00:00Z", sources: ["fanatics_collect"], sales_count: 3 });
   assert.match(text, /kind: sold; as_of: 2026-11-02T00:00:00Z; sources: fanatics_collect; sales_count: 3; sales_count_30d: evidence unknown/);
   assert.equal(text.split("evidence unknown").length - 1, 4);
+});
+
+test("value sends the list to the website's Price a list route (FR-C2 slice 4)", async () => {
+  const api = await fakeApi((req) => {
+    if (req.url === "/api/v1/price-list") return [200, { rows: [{ row: 1, input: "charizard, PSA 10, 2", quantity: 2, grade: "PSA 10", version: "base", card: { card_id: "c", name: "Charizard", set: "Base", number: "4" }, recent_price: { amount: "1550.00", currency: "USD" }, sold_at: "2026-11-20T00:00:00Z", venue: "Auction", sales_90d: 4, line_value_cents: "310000", check: null }], rows_priced: 1, rows_allowed: 5, rows_received: 6, cut: true, plan_line: "A free account prices 5 rows per list. Collector prices 500.", total_cents: "310000" }];
+    return [500, { error: "unexpected" }];
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ci-"));
+  const file = join(dir, "list.csv");
+  writeFileSync(file, "charizard, PSA 10, 2\n");
+  const r = await run(["value", file], { CARD_INTEL_API_URL: api.url, CARD_INTEL_API_KEY: "ci_live_test", CARD_INTEL_CONFIG_DIR: dir });
+  api.server.close();
+  assert.equal(r.code, 0, r.err);
+  assert.equal(api.seen.length, 1);
+  assert.deepEqual(JSON.parse(api.seen[0].body), { text: "charizard, PSA 10, 2\n" });
+  assert.match(r.out, /2× Charizard, Base #4 — \$1550\.00 \(PSA 10, 2026-11-20, Auction\)/);
+  assert.match(r.out, /Total: \$3100\.00 for 1 of 1 rows/);
+  assert.match(r.out, /Checked the first 5 of 6 rows; 1 had a recent sale\. A free account prices 5 rows per list/);
+});
+
+test("value falls back to one card at a time where the list route is off", async () => {
+  const api = await fakeApi((req) => {
+    if (req.url === "/api/v1/price-list") return [404, { error: "price_list_unavailable", message: "Price a list is not available.", status: 404 }];
+    if (req.url.startsWith("/api/v1/cards/search")) return [200, { results: [{ card_id: "0a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e", match: { exact: true, not_matched: [] } }], understood: {} }];
+    return [200, { card: { name: "Charizard" }, sold: { by_grade: [] }, asking: { rows: [] } }];
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ci-"));
+  const file = join(dir, "list.csv");
+  writeFileSync(file, "charizard, PSA 10, 2\n");
+  const r = await run(["value", file, "--json"], { CARD_INTEL_API_URL: api.url, CARD_INTEL_API_KEY: "ci_live_test", CARD_INTEL_CONFIG_DIR: dir });
+  api.server.close();
+  assert.equal(r.code, 0, r.err);
+  assert.equal(api.seen.length, 3);
+  assert.match(api.seen[2].url, /^\/api\/v1\/cards\/0a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e\/prices/);
+});
+
+test("value does not fall back on an error that is not a 404", async () => {
+  const api = await fakeApi((req) => {
+    if (req.url === "/api/v1/price-list") return [422, { error: "price_list_unavailable", message: "Send text.", status: 404 }];
+    return [200, {}];
+  });
+  const dir = mkdtempSync(join(tmpdir(), "ci-"));
+  const file = join(dir, "list.csv");
+  writeFileSync(file, "charizard, PSA 10, 2\n");
+  const r = await run(["value", file], { CARD_INTEL_API_URL: api.url, CARD_INTEL_API_KEY: "ci_live_test", CARD_INTEL_CONFIG_DIR: dir });
+  api.server.close();
+  assert.equal(r.code, 1);
+  assert.equal(api.seen.length, 1);
 });
