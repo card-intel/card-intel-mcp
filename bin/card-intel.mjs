@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 
-const VERSION = "0.1.4";
+const VERSION = "0.1.5";
 const BASE = (process.env.CARD_INTEL_API_URL || "https://app.card-intel.com").replace(/\/+$/, "");
 const CLIENT = `cli/${VERSION}`;
 const CONFIG_DIR = process.env.CARD_INTEL_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "card-intel");
@@ -36,8 +36,8 @@ Usage: card-intel <command> [arguments] [--json]
   --json                      print the API's JSON (for scripts and agents)
 
 Key: CARD_INTEL_API_KEY, or the one stored by \`card-intel login\`.
-Free account: its cards a day and how fresh its prices are are on the developer page;
-each answer's plan line says yours. Search is free.
+Free account: the developer page says how many cards a day you get and how fresh
+the prices are; each answer's plan line shows yours. Search is free.
 Docs: ${BASE}/developers`;
 
 // ------------------------------------------------------------------ config
