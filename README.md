@@ -80,7 +80,7 @@ Add `--json` to any command for the API's JSON. Exit codes: 0 ok, 1 error, 2 usa
 
 No account: unlimited search, prices for 3 cards a day. Free account: the cards a day and
 how fresh its prices are, as the developer page names them (the same rule as AI tools and keys). Collector,
-$29/month with a 7-day free trial: live prices. Details: https://app.card-intel.com/developers
+$9.99/month with a 7-day free trial: live prices. Details: https://app.card-intel.com/developers
 
 ## Privacy and data
 

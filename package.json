@@ -1,6 +1,6 @@
 {
   "name": "card-intel",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Sold comps for sports cards and trading card games from your terminal and your AI tools: last sold, raw vs PSA 10 kept apart, every price with its date, sold or asking. CLI + MCP server for Claude Code, Codex, Cursor.",
   "keywords": [
     "mcp",

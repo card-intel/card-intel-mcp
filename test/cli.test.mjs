@@ -65,7 +65,7 @@ test("402 exits 4 and prints the upgrade link the API gave", async () => {
   assert.equal(r.code, 4);
   assert.match(r.err, /upgrade\?plan=collector/);
   assert.equal(api.seen[1].headers.authorization, "Bearer ci_live_test");
-  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.5");
+  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.6");
 });
 
 test("no key: exit 3 and says how to sign in", async () => {
@@ -99,7 +99,7 @@ test("mcp bridge relays each line, passes the key, stays quiet on 202", async ()
   assert.deepEqual(lines.map((l) => l.id), [1, 2]);
   assert.equal(api.seen.length, 3);
   assert.equal(api.seen[0].headers.authorization, "Bearer ci_live_k");
-  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.5");
+  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.6");
 });
 
 test("mcp bridge without a key uses the no-account try", async () => {

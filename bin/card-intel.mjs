@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 
-const VERSION = "0.1.5";
+const VERSION = "0.1.6";
 const BASE = (process.env.CARD_INTEL_API_URL || "https://app.card-intel.com").replace(/\/+$/, "");
 const CLIENT = `cli/${VERSION}`;
 const CONFIG_DIR = process.env.CARD_INTEL_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "card-intel");
