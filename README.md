@@ -1,11 +1,19 @@
 # card-intel
 
-Sold comps for sports cards and trading card games, from your terminal and your AI tools.
-Find the exact card the way collectors type it, then get the sales behind a price: date,
-grade and printing, with raw and PSA 10 kept apart. Asking prices are listed separately
-and labelled as listings.
+Card prices for your AI tools and your terminal.
 
-Covers sports cards (baseball, basketball, football, hockey, soccer, F1) and Pokémon,
+- **A whole pile at once.** Give your AI tool a photo of a binder page or paste a list of
+  ungraded Magic, Pokémon or Yu-Gi-Oh! cards. It gets the latest market prices and three heaps
+  back: sell one by one, sell together, not worth the time. (Yu-Gi-Oh! has one price per card
+  name, its cheapest printing.)
+- **One exact card.** Find it the way collectors type it, then get the sales behind the price:
+  date, grade and printing, with raw and PSA 10 kept apart. Asking prices are listed separately
+  and labelled as listings.
+
+No AI tool? The same list check is a web page, free and without an account:
+https://app.card-intel.com/price-my-cards
+
+Sold prices cover sports cards (baseball, basketball, football, hockey, soccer, F1) and Pokémon,
 Magic: The Gathering, Yu-Gi-Oh!, Lorcana, One Piece, Digimon, Flesh and Blood and
 Star Wars Unlimited. When a card has no recent sale, the tool says so instead of guessing.
 
@@ -48,10 +56,15 @@ Claude Desktop, Cursor, Windsurf, Zed and any stdio client:
 }
 ```
 
-Then ask: "What did a PSA 10 2018 Prizm Luka Doncic #280 sell for recently? Show the sales."
+Then ask about a pile: "Here is a photo of a binder page. What is it worth, and which cards
+should I sell one by one?" Up to 200 ungraded cards in one call; it uses none of your free cards
+of the day.
 
-Tools: `search_cards`, `get_card_prices`, `get_sold_comps`, `get_price_history`,
-`get_my_collection`, `get_my_alerts`, `watch_card`, `get_account`.
+Or about one card: "What did a PSA 10 2018 Prizm Luka Doncic #280 sell for recently? Show the
+sales."
+
+Tools: `search_cards`, `get_card_prices`, `price_many_cards`, `get_sold_comps`, `get_price_history`,
+`get_my_collection`, `save_cards`, `get_my_alerts`, `watch_card`, `get_account`.
 
 ## On Glama
 

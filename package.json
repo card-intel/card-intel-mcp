@@ -1,7 +1,7 @@
 {
   "name": "card-intel",
-  "version": "0.1.6",
-  "description": "Sold comps for sports cards and trading card games from your terminal and your AI tools: last sold, raw vs PSA 10 kept apart, every price with its date, sold or asking. CLI + MCP server for Claude Code, Codex, Cursor.",
+  "version": "0.1.7",
+  "description": "Price a whole list of Magic, Pokémon and Yu-Gi-Oh! cards from your AI tool, and see what one exact sports or trading card sold for, grade by grade, with dates. MCP server for Claude, Codex and Cursor, plus a command line.",
   "keywords": [
     "mcp",
     "mcp-server",
@@ -15,6 +15,8 @@
     "magic-the-gathering",
     "yugioh",
     "card-prices",
+    "bulk-cards",
+    "collection-value",
     "comps",
     "sold-listings",
     "psa",

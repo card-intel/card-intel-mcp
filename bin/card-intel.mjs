@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 
-const VERSION = "0.1.6";
+const VERSION = "0.1.7";
 const BASE = (process.env.CARD_INTEL_API_URL || "https://app.card-intel.com").replace(/\/+$/, "");
 const CLIENT = `cli/${VERSION}`;
 const CONFIG_DIR = process.env.CARD_INTEL_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "card-intel");
@@ -148,6 +148,7 @@ function printPrices(d) {
   console.log(`${cardLine(d.card)}\n${d.card.url}`);
   console.log(`\nSold, last ${d.sold.window_days} days (evidence through ${d.sold.evidence_through}):`);
   if (!d.sold.by_grade.length) console.log(`  ${d.sold.note}`);
+  else if (d.sold.not_shown) console.log(`  ${d.sold.not_shown.text}`);
   for (const g of d.sold.by_grade) {
     console.log(`  ${g.grade}${g.printing && g.printing !== "base" ? ` ${g.printing}` : ""}: median ${money(g.median)} from ${g.sales} sale(s), ${money(g.low)}–${money(g.high)}; last ${money(g.last_sale.price)} on ${g.last_sale.date}; ${g.sources.join(", ")}${g.recency ? `. ${g.recency}` : ""}`);
     console.log(`    evidence: ${evidenceText(g.price_evidence)}`);
@@ -168,11 +169,12 @@ function printPrices(d) {
 async function resolveCard(words, flags) {
   const text = words.join(" ").trim();
   if (!text) throw new CliError("Say which card, e.g. card-intel price charizard base set 4/102", EXIT.usage);
-  if (UUID.test(text)) return { card_id: text, picked: null };
+  if (UUID.test(text)) return { card_id: text, picked: null, others: [] };
   const { data } = await call("GET", `/api/v1/cards/search${qs({ q: text, game: flags.game, limit: 3 })}`);
   const top = data.results?.[0];
   if (!top) throw new CliError(data.hint || `No card matched "${text}".`);
-  return { card_id: top.card_id, picked: top, grade: data.understood?.grade };
+  const others = data.results.slice(1).filter((card) => card.match?.exact);
+  return { card_id: top.card_id, picked: top, others, grade: data.understood?.grade };
 }
 
 // ------------------------------------------------------------------ commands
@@ -188,7 +190,7 @@ async function cmdSearch(rest, flags) {
 }
 
 async function cmdCard(kind, rest, flags) {
-  const { card_id, picked, grade } = await resolveCard(rest, flags);
+  const { card_id, picked, others, grade } = await resolveCard(rest, flags);
   const g = flags.grade || grade;
   const path = {
     price: `/api/v1/cards/${card_id}/prices${qs({ grade: g, days: flags.days, detail: flags.full ? "full" : undefined })}`,
@@ -196,22 +198,26 @@ async function cmdCard(kind, rest, flags) {
     history: `/api/v1/cards/${card_id}/history${qs({ grade: g, days: flags.days })}`,
   }[kind];
   const { data } = await call("GET", path);
+  // On stderr, so --json stays clean and a script still learns it is not the card it asked for.
+  if (picked && !picked.match.exact) console.error(`Closest match (not matched: ${picked.match.not_matched.join(", ")}). Add the set, year or number, or pass a card id.`);
+  else if (others.length) console.error(`Other cards match these words too: ${others.map((c) => `${cardLine(c)} (id ${c.card_id})`).join("; ")}. Pass a card id for one of them.`);
   if (flags.json) return console.log(JSON.stringify(data, null, 2));
-  if (picked && !picked.match.exact) console.log(`Closest match (not matched: ${picked.match.not_matched.join(", ")}):`);
   if (kind === "price") return printPrices(data);
   console.log(`${cardLine(data.card)}\n${data.card.url}\n`);
   if (kind === "comps") {
     const s = data.sold;
-    console.log(`${s.total_sales} sale(s), last ${s.window_days} days (evidence through ${s.evidence_through}):`);
+    console.log(`${s.total_sales} sale(s)${s.not_shown ? " we can price" : ""}, last ${s.window_days} days (evidence through ${s.evidence_through}):`);
     for (const r of s.sales) console.log(`  ${r.date}  ${money(r.price).padStart(10)}  ${r.grade}${r.printing !== "base" ? ` ${r.printing}` : ""}  ${r.source}${r.repeat_of_same_day_price ? "  (same day and price as another sale)" : ""}`);
     if (s.more) console.log(`  … ${s.more} more (--limit up to 50)`);
+    if (s.not_shown) console.log(s.not_shown.text);
   } else {
     const h = data.history;
-    if (!h.weeks.length) console.log(`No admitted sales in the last ${h.window_days} days.`);
+    if (!h.weeks.length) console.log(h.not_shown ? `No sale we can price in the last ${h.window_days} days. ${h.not_shown.text}` : `No admitted sales in the last ${h.window_days} days.`);
     else {
       console.log(`Weekly median sold, ${h.grade}${h.printing && h.printing !== "base" ? ` ${h.printing}` : ""}, ${h.currency} (through ${h.evidence_through}):`);
       for (const w of h.weeks) console.log(`  ${w.week_start}  ${money(w.median).padStart(10)}  ${w.sales} sale(s)`);
       if (h.other_grades_with_sales) console.log(`Other grades with sales: ${h.other_grades_with_sales.join(", ")}`);
+      if (h.not_shown) console.log(h.not_shown.text);
     }
   }
   console.log("");

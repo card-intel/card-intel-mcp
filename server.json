@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.card-intel/card-intel",
   "title": "Card Intel",
-  "description": "Sold card prices per exact grade for sports cards and TCGs, each sale with its date",
-  "version": "0.1.4",
+  "description": "Price a whole list of trading cards in one call, or one exact card from its own dated sales",
+  "version": "0.1.5",
   "websiteUrl": "https://app.card-intel.com/developers?utm_source=mcp-registry&utm_medium=directory",
   "remotes": [
     {

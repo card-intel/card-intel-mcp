@@ -65,7 +65,7 @@ test("402 exits 4 and prints the upgrade link the API gave", async () => {
   assert.equal(r.code, 4);
   assert.match(r.err, /upgrade\?plan=collector/);
   assert.equal(api.seen[1].headers.authorization, "Bearer ci_live_test");
-  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.6");
+  assert.equal(api.seen[1].headers["x-card-intel-client"], "cli/0.1.7");
 });
 
 test("no key: exit 3 and says how to sign in", async () => {
@@ -99,7 +99,7 @@ test("mcp bridge relays each line, passes the key, stays quiet on 202", async ()
   assert.deepEqual(lines.map((l) => l.id), [1, 2]);
   assert.equal(api.seen.length, 3);
   assert.equal(api.seen[0].headers.authorization, "Bearer ci_live_k");
-  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.6");
+  assert.equal(api.seen[0].headers["x-card-intel-client"], "mcp-local/0.1.7");
 });
 
 test("mcp bridge without a key uses the no-account try", async () => {
@@ -173,6 +173,63 @@ test("value does not fall back on an error that is not a 404", async () => {
   api.server.close();
   assert.equal(r.code, 1);
   assert.equal(api.seen.length, 1);
+});
+
+test("price, history and comps say when the card is a guess or one of several, also with --json", async (t) => {
+  let exact = false;
+  const card = { card_id: "0a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e", name: "Narset", number: "61s", set: "War of the Spark" };
+  const twin = { ...card, card_id: "1a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e", number: "61s★" };
+  const api = await fakeApi((req) => {
+    if (req.url.startsWith("/api/v1/cards/search")) {
+      const match = { exact, not_matched: exact ? [] : ["61s★"] };
+      return [200, { results: [{ ...card, match }, { ...twin, match }] }];
+    }
+    return [200, { card, sold: { by_grade: [] }, asking: { rows: [] } }];
+  });
+  t.after(() => api.server.close());
+  const env = { CARD_INTEL_API_URL: api.url, CARD_INTEL_CONFIG_DIR: mkdtempSync(join(tmpdir(), "ci-")) };
+  for (const command of ["price", "history", "comps"]) {
+    exact = false;
+    const guess = await run([command, "narset 61s★", "--json"], env);
+    assert.equal(guess.code, 0, guess.err);
+    assert.match(guess.err, /Closest match \(not matched: 61s★\)/);
+    assert.equal(JSON.parse(guess.out).card.number, "61s");
+    exact = true;
+    const several = await run([command, "narset", "--json"], env);
+    assert.match(several.err, /Other cards match these words too: .*61s★.*1a0b0c0d/);
+    const byId = await run([command, card.card_id, "--json"], env);
+    assert.equal(byId.err, "");
+  }
+});
+
+test("price, comps and history say a sale that is kept out once, and never deny it", async (t) => {
+  const text = "1 sale of this card in the last 90 days is not shown: its label is CGC Pristine 10, which we keep out of the plain 10 price. It is not in any price here.";
+  const card = { card_id: "0a0b0c0d-aaaa-bbbb-cccc-0d0c0b0a0f0e", name: "Charmander", number: "97", set: "Expedition", url: "https://card-intel.com/x" };
+  const usd = (amount) => ({ amount, currency: "USD" });
+  const row = { grade: "CGC 10", printing: "base", sales: 1, median: usd("100.00"), low: usd("100.00"), high: usd("100.00"), last_sale: { date: "2026-12-01", price: usd("100.00") }, sources: ["Auction"] };
+  let shown = true;
+  let not_shown = { count: 1, label_apart: 1, text };
+  const api = await fakeApi((req) => {
+    const hidden = not_shown ? { not_shown } : {};
+    const none = not_shown ? `No sale we can price in the last 90 days. ${text}` : "No admitted sales in the last 90 days.";
+    const base = { window_days: 90, evidence_through: "2026-12-05", ...hidden };
+    if (req.url.includes("/history")) return [200, { card, history: { ...base, grade: "CGC 10", currency: "USD", weeks: shown ? [{ week_start: "2026-11-30", median: usd("100.00"), sales: 1 }] : [] } }];
+    if (req.url.includes("/sales")) return [200, { card, sold: { ...base, total_sales: shown ? 1 : 0, sales: shown ? [{ date: "2026-12-01", price: usd("100.00"), grade: "CGC 10", printing: "base", source: "Auction" }] : [], more: 0 } }];
+    return [200, { card, sold: { ...base, by_grade: shown ? [row] : [], note: shown ? "Each line is one grade." : none }, asking: { rows: [] } }];
+  });
+  t.after(() => api.server.close());
+  const env = { CARD_INTEL_API_URL: api.url, CARD_INTEL_CONFIG_DIR: mkdtempSync(join(tmpdir(), "ci-")) };
+  for (const command of ["price", "comps", "history"]) {
+    for (shown of [true, false]) {
+      not_shown = { count: 1, label_apart: 1, text };
+      const said = await run([command, card.card_id], env);
+      assert.equal(said.code, 0, said.err);
+      assert.equal(said.out.split(text).length - 1, 1, `${command} shown=${shown}: ${said.out}`);
+      assert.doesNotMatch(said.out, /No admitted sales/);
+      not_shown = null;
+      assert.doesNotMatch((await run([command, card.card_id], env)).out, /not shown|we can price/);
+    }
+  }
 });
 
 test("help names no plan number: the allowance follows the server", async () => {
